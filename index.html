@@ -1,0 +1,664 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>VeoScript — AI Video Script & Shot Planner</title>
+<style>
+  :root {
+    --bg: #0a0a0f;
+    --surface: #12121a;
+    --surface2: #1a1a2e;
+    --border: #2a2a3e;
+    --accent: #7c3aed;
+    --accent2: #a78bfa;
+    --text: #e2e8f0;
+    --text-dim: #94a3b8;
+    --green: #10b981;
+    --amber: #f59e0b;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: 'Inter', -apple-system, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    line-height: 1.6;
+  }
+  .container { max-width: 900px; margin: 0 auto; padding: 2rem 1.5rem; }
+
+  header {
+    text-align: center;
+    padding: 3rem 0 2rem;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 2.5rem;
+  }
+  .logo {
+    font-size: 2rem;
+    font-weight: 800;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    letter-spacing: -0.03em;
+  }
+  .tagline {
+    color: var(--text-dim);
+    margin-top: 0.4rem;
+    font-size: 0.95rem;
+  }
+  .badge {
+    display: inline-block;
+    background: var(--accent);
+    color: white;
+    font-size: 0.7rem;
+    font-weight: 700;
+    padding: 0.2rem 0.6rem;
+    border-radius: 100px;
+    margin-top: 0.8rem;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+  }
+
+  .input-section {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 2rem;
+    margin-bottom: 2rem;
+  }
+  .input-section h2 {
+    font-size: 1rem;
+    font-weight: 600;
+    color: var(--text-dim);
+    margin-bottom: 1rem;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+  }
+  textarea {
+    width: 100%;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    color: var(--text);
+    font-family: inherit;
+    font-size: 1rem;
+    padding: 1rem;
+    resize: vertical;
+    min-height: 120px;
+    transition: border-color 0.2s;
+  }
+  textarea:focus { outline: none; border-color: var(--accent); }
+  textarea::placeholder { color: var(--text-dim); opacity: 0.6; }
+
+  .controls {
+    display: flex;
+    gap: 0.75rem;
+    margin-top: 1rem;
+    flex-wrap: wrap;
+  }
+  .controls label {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    font-size: 0.85rem;
+    color: var(--text-dim);
+  }
+  .controls select {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    color: var(--text);
+    font-family: inherit;
+    font-size: 0.85rem;
+    padding: 0.4rem 0.7rem;
+  }
+  button.btn-primary {
+    background: linear-gradient(135deg, var(--accent), #6d28d9);
+    color: white;
+    border: none;
+    border-radius: 10px;
+    font-family: inherit;
+    font-size: 0.95rem;
+    font-weight: 600;
+    padding: 0.75rem 1.8rem;
+    cursor: pointer;
+    transition: opacity 0.2s, transform 0.1s;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+  button.btn-primary:hover { opacity: 0.9; transform: translateY(-1px); }
+  button.btn-primary:active { transform: translateY(0); }
+  button.btn-primary:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+
+  .spinner {
+    width: 16px; height: 16px;
+    border: 2px solid rgba(255,255,255,0.3);
+    border-top-color: white;
+    border-radius: 50%;
+    animation: spin 0.6s linear infinite;
+    display: none;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* Script Output */
+  #output { display: none; }
+  #output.show { display: block; }
+
+  .script-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    overflow: hidden;
+    margin-bottom: 1.5rem;
+  }
+  .script-header {
+    background: var(--surface2);
+    padding: 1.2rem 1.5rem;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+  .script-title {
+    font-weight: 700;
+    font-size: 1rem;
+    color: var(--accent2);
+  }
+  .script-meta { font-size: 0.75rem; color: var(--text-dim); }
+  .script-actions { display: flex; gap: 0.5rem; }
+  .btn-sm {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    color: var(--text-dim);
+    border-radius: 7px;
+    font-family: inherit;
+    font-size: 0.78rem;
+    padding: 0.35rem 0.8rem;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+  .btn-sm:hover { border-color: var(--accent); color: var(--accent2); }
+
+  .script-body { padding: 1.5rem; }
+
+  /* Metadata grid */
+  .meta-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 0.75rem;
+    margin-bottom: 1.5rem;
+  }
+  .meta-item {
+    background: var(--surface2);
+    border-radius: 10px;
+    padding: 0.8rem 1rem;
+  }
+  .meta-label { font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--text-dim); margin-bottom: 0.2rem; }
+  .meta-value { font-weight: 600; font-size: 0.9rem; color: var(--accent2); }
+
+  /* Scenes */
+  .scenes-header {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin-bottom: 1rem;
+    padding-bottom: 0.75rem;
+    border-bottom: 1px solid var(--border);
+  }
+  .scenes-header h3 { font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--text-dim); }
+  .scene-count { background: var(--accent); color: white; font-size: 0.7rem; font-weight: 700; padding: 0.1rem 0.5rem; border-radius: 100px; }
+
+  .scene {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    margin-bottom: 1rem;
+    overflow: hidden;
+  }
+  .scene-top {
+    background: var(--border);
+    padding: 0.7rem 1rem;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .scene-num {
+    font-weight: 700;
+    font-size: 0.85rem;
+    color: var(--accent2);
+  }
+  .scene-tags { display: flex; gap: 0.4rem; flex-wrap: wrap; }
+  .tag {
+    font-size: 0.65rem;
+    padding: 0.15rem 0.5rem;
+    border-radius: 100px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+  .tagSHOT { background: #3b82f6; color: white; }
+  .tagCAM { background: #f59e0b; color: #1a1a2e; }
+  .tagAUDIO { background: var(--green); color: #0a0a0f; }
+  .tagVEOPROMPT { background: var(--accent); color: white; }
+  .tagDURATION { background: #64748b; color: white; }
+
+  .scene-body { padding: 1rem; }
+  .field { margin-bottom: 0.8rem; }
+  .field:last-child { margin-bottom: 0; }
+  .field-label {
+    font-size: 0.7rem;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--text-dim);
+    margin-bottom: 0.25rem;
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+  }
+  .field-value {
+    background: var(--surface);
+    border-radius: 8px;
+    padding: 0.7rem 0.9rem;
+    font-size: 0.9rem;
+    line-height: 1.5;
+  }
+  .veo-prompt-box {
+    background: rgba(124, 58, 237, 0.1);
+    border: 1px solid rgba(124, 58, 237, 0.3);
+    border-radius: 8px;
+    padding: 0.7rem 0.9rem;
+    font-size: 0.88rem;
+    font-family: 'Courier New', monospace;
+    color: var(--accent2);
+    line-height: 1.5;
+  }
+  .copy-btn {
+    background: none;
+    border: none;
+    color: var(--text-dim);
+    cursor: pointer;
+    font-size: 0.75rem;
+    margin-left: 0.5rem;
+    padding: 0.1rem 0.3rem;
+    border-radius: 4px;
+    transition: color 0.2s;
+  }
+  .copy-btn:hover { color: var(--accent2); }
+  .copy-btn.copied { color: var(--green); }
+
+  /* Tips section */
+  .tips {
+    background: rgba(124, 58, 237, 0.08);
+    border: 1px solid rgba(124, 58, 237, 0.2);
+    border-radius: 12px;
+    padding: 1.2rem 1.5rem;
+    margin-top: 1.5rem;
+  }
+  .tips h4 { font-size: 0.85rem; color: var(--accent2); margin-bottom: 0.6rem; display: flex; align-items: center; gap: 0.4rem; }
+  .tips ul { list-style: none; display: grid; gap: 0.4rem; }
+  .tips li { font-size: 0.82rem; color: var(--text-dim); padding-left: 1rem; position: relative; }
+  .tips li::before { content: '→'; position: absolute; left: 0; color: var(--accent); }
+
+  /* Footer */
+  footer {
+    text-align: center;
+    color: var(--text-dim);
+    font-size: 0.75rem;
+    padding: 2rem 0;
+    opacity: 0.5;
+  }
+
+  @media (max-width: 600px) {
+    .container { padding: 1rem; }
+    .input-section { padding: 1.2rem; }
+    .controls { flex-direction: column; }
+  }
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <div class="logo">🎬 VeoScript</div>
+    <p class="tagline">AI Video Script & Shot Planner — Turn your idea into production-ready prompts for Veo 3.1</p>
+    <span class="badge">Powered by AI</span>
+  </header>
+
+  <div class="input-section">
+    <h2>📝 Describe Your Video Concept</h2>
+    <textarea id="conceptInput" placeholder="e.g., A chef making fresh pasta in a sunlit Italian kitchen, mixing flour and eggs by hand, then rolling out golden dough..."></textarea>
+    <div class="controls">
+      <label>Duration:
+        <select id="durationSelect">
+          <option value="15">15 seconds</option>
+          <option value="30">30 seconds</option>
+          <option value="60" selected>60 seconds</option>
+          <option value="90">90 seconds</option>
+        </select>
+      </label>
+      <label>Style:
+        <select id="styleSelect">
+          <option value="cinematic">Cinematic</option>
+          <option value="vlog">Vlog / Personal</option>
+          <option value="commercial">Commercial / Ad</option>
+          <option value="documentary">Documentary</option>
+          <option value="social">Social Media (Reels/TikTok)</option>
+        </select>
+      </label>
+      <label>Aspect:
+        <select id="aspectSelect">
+          <option value="16:9">16:9 Landscape</option>
+          <option value="9:16" selected>9:16 Vertical</option>
+          <option value="1:1">1:1 Square</option>
+        </select>
+      </label>
+      <button class="btn-primary" id="generateBtn" onclick="generateScript()">
+        <span class="spinner" id="spinner"></span>
+        <span id="btnText">✨ Generate Script</span>
+      </button>
+    </div>
+  </div>
+
+  <div id="output">
+    <div class="script-card">
+      <div class="script-header">
+        <div>
+          <div class="script-title" id="scriptTitle">Your Video Script</div>
+          <div class="script-meta" id="scriptMeta">Generated just now</div>
+        </div>
+        <div class="script-actions">
+          <button class="btn-sm" onclick="copyAll()">📋 Copy All</button>
+          <button class="btn-sm" onclick="exportMD()">📄 Export .md</button>
+        </div>
+      </div>
+      <div class="script-body">
+        <div class="meta-grid" id="metaGrid"></div>
+        <div class="scenes-header">
+          <h3>🎞️ Shot List</h3>
+          <span class="scene-count" id="sceneCount">0 scenes</span>
+        </div>
+        <div id="scenesContainer"></div>
+        <div class="tips">
+          <h4>💡 VeoScript Pro Tips</h4>
+          <ul>
+            <li>Copy each shot's Veo prompt and paste directly into Gemini, Vertex AI, or Google Flow</li>
+            <li>For longer videos, generate each scene separately and stitch together in Google Flow</li>
+            <li>Add reference image URLs to prompts for consistent character/object appearance</li>
+            <li>Enable "First & Last Frame" mode in Veo for smooth scene transitions</li>
+            <li>Use the "Vertical" aspect ratio for Reels, TikTok, and YouTube Shorts</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <footer>VeoScript MVP · Built by AI Incubator · Inspired by Google Veo 3.1 Lite</footer>
+</div>
+
+<script>
+// ─── Script Generation Engine ──────────────────────────────────────────────
+const SHOT_TYPES  = ['Establishing Wide', 'Medium Shot', 'Close-Up', 'Extreme Close-Up', 'Over-the-Shoulder', 'POV', 'Tracking Shot', 'Dutch Angle', 'Aerial'];
+const CAM_MOVES  = ['Static', 'Slow Pan Left', 'Slow Pan Right', 'Tilt Up', 'Tilt Down', 'Dolly In', 'Dolly Out', 'Handheld', 'Crane Up'];
+const AUDIO_TYPES = ['Dialogue / Voiceover', 'Background Music', 'Ambient Sound', 'Foley / SFX', 'Silence', 'Mixed Narration'];
+const TRANSITIONS = ['Cut', 'Dissolve', 'Fade In', 'Fade Out', 'Match Cut', 'Cross Dissolve'];
+
+function seededRand(seed) {
+  let s = seed;
+  return function() {
+    s = (s * 9301 + 49297) % 233280;
+    return s / 233280;
+  };
+}
+
+function pick(arr, rand) { return arr[Math.floor(rand() * arr.length)]; }
+
+function parseConcept(concept) {
+  // Extract key subjects and mood from concept
+  const words = concept.split(/\s+/).filter(w => w.length > 3);
+  const moodWords = ['sunlit', 'dramatic', 'peaceful', 'energetic', 'dark', 'warm', 'cold', 'vibrant', 'moody', 'playful', 'serious', 'whimsical', 'elegant'];
+  const foundMood = moodWords.find(m => concept.toLowerCase().includes(m)) || 'cinematic';
+  const subjects = words.slice(0, 5).join(' ');
+  return { subjects, mood: foundMood, full: concept, subjectsArr: words.slice(0, 5) };
+}
+
+function generateSceneScript(concept, sceneIndex, totalScenes, duration, style, aspect, rand) {
+  const { subjects, mood, full } = parseConcept(concept);
+  const sceneDuration = Math.round(duration / totalScenes);
+  const shotType = pick(SHOT_TYPES, rand);
+  const camMove = pick(CAM_MOVES, rand);
+  const audioType = pick(AUDIO_TYPES, rand);
+  const transition = pick(TRANSITIONS, rand);
+
+  // Generate varied descriptions per scene
+  const actionVerbs = ['captures', 'reveals', 'focuses on', 'showcases', 'highlights', 'frames', 'follows', 'emphasizes'];
+  const actionVerb = pick(actionVerbs, rand);
+
+  const cameraDirections = {
+    'Establishing Wide': `${camMove}, ${camMove.includes('Pan') ? 'slow' : 'steady'} movement to set the scene`,
+    'Medium Shot': `${camMove}, keeping subject comfortably in frame`,
+    'Close-Up': `${camMove}, subtle breathing motion to add intimacy`,
+    'Extreme Close-Up': `locked off ${camMove}, macro stability`,
+    'Over-the-Shoulder': `${camMove}, conversational framing`,
+    'POV': `first-person perspective, ${camMove}`,
+    'Tracking Shot': `${camMove === 'Static' ? 'Smooth dolly track' : camMove}`,
+    'Dutch Angle': `deliberate tilted frame, ${camMove}`,
+    'Aerial': `elevated drone perspective, gentle ${camMove}`
+  };
+
+  const descriptions = [
+    `The camera ${cameraDirections[shotType] || camMove}. ${subjects.charAt(0).toUpperCase() + subjects.slice(1)} ${actionVerb} the key moment with ${mood} atmosphere. Lighting is ${mood === 'dark' ? 'low-key with dramatic shadows' : mood === 'sunlit' || mood === 'warm' ? 'warm golden hour glow' : 'natural and balanced'}.`,
+    `Shot opens with ${shotType.toLowerCase()} framing. Camera ${camMove.toLowerCase()}. The scene unfolds with ${subjects}, rendered in a ${mood} visual style. Depth of field is ${rand() > 0.5 ? 'shallow, isolating the subject' : 'deep, keeping all elements in focus'}.`,
+    `${subjects.charAt(0).toUpperCase() + subjects.slice(1)} takes center stage. ${shotType} camera angle, ${camMove.toLowerCase()}. The visual language is ${mood} — ${rand() > 0.5 ? 'high contrast lighting' : 'soft diffused light'}. Color grade leans toward ${rand() > 0.5 ? 'warm amber tones' : 'cool desaturated palette'}.`
+  ];
+
+  const veoPrompt = `${shotType.toLowerCase()} of ${full.slice(0, 120)}${full.length > 120 ? '...' : ''}, ${camMove.toLowerCase()} camera movement, ${mood} lighting, ${aspect} aspect ratio, high quality, cinematic, professional cinematography`;
+
+  return {
+    shotType,
+    camMove,
+    cameraDirection: descriptions[sceneIndex % descriptions.length],
+    audioType,
+    transition,
+    duration: sceneDuration,
+    veoPrompt
+  };
+}
+
+function buildScript(concept, duration, style, aspect) {
+  const seed = concept.split('').reduce((a, c) => a + c.charCodeAt(0), 0);
+  const rand = seededRand(seed);
+
+  const totalScenes = duration <= 30 ? 3 : duration <= 60 ? 4 : 5;
+  const scenes = [];
+
+  for (let i = 0; i < totalScenes; i++) {
+    scenes.push(generateSceneScript(concept, i, totalScenes, duration, style, aspect, rand));
+  }
+
+  const styleDescriptions = {
+    cinematic: 'Film-grade cinematography with dramatic lighting and purposeful camera movement',
+    vlog: 'Personal, handheld feel with natural lighting and authentic moments',
+    commercial: 'High-energy product-focused shots with dynamic cuts and bold colors',
+    documentary: 'Observation-driven with natural light and authentic atmosphere',
+    social: 'Fast-paced, visually striking, optimized for mobile viewing and quick engagement'
+  };
+
+  return {
+    title: concept.slice(0, 60) + (concept.length > 60 ? '...' : ''),
+    concept,
+    duration,
+    style,
+    aspect,
+    totalScenes,
+    estimatedRuntime: `${duration}s total`,
+    overallMood: parseConcept(concept).mood,
+    styleDescription: styleDescriptions[style] || styleDescriptions.cinematic,
+    scenes
+  };
+}
+
+// ─── UI Rendering ────────────────────────────────────────────────────────────
+function renderScriptOutput(data) {
+  document.getElementById('scriptTitle').textContent = '🎬 ' + data.title;
+  document.getElementById('scriptMeta').textContent = `${data.totalScenes} scenes · ${data.estimatedRuntime} · ${data.aspect} · ${data.styleDescription}`;
+
+  document.getElementById('metaGrid').innerHTML = `
+    <div class="meta-item"><div class="meta-label">Duration</div><div class="meta-value">${data.estimatedRuntime}</div></div>
+    <div class="meta-item"><div class="meta-label">Scenes</div><div class="meta-value">${data.totalScenes}</div></div>
+    <div class="meta-item"><div class="meta-label">Aspect Ratio</div><div class="meta-value">${data.aspect}</div></div>
+    <div class="meta-item"><div class="meta-label">Style</div><div class="meta-value">${data.style.charAt(0).toUpperCase() + data.style.slice(1)}</div></div>
+  `;
+
+  document.getElementById('sceneCount').textContent = `${data.totalScenes} scenes`;
+
+  const container = document.getElementById('scenesContainer');
+  container.innerHTML = '';
+
+  data.scenes.forEach((scene, i) => {
+    const sceneEl = document.createElement('div');
+    sceneEl.className = 'scene';
+    sceneEl.innerHTML = `
+      <div class="scene-top">
+        <span class="scene-num">Scene ${i + 1}</span>
+        <div class="scene-tags">
+          <span class="tag tagSHOT">${scene.shotType}</span>
+          <span class="tag tagCAM">${scene.camMove}</span>
+          <span class="tag tagAUDIO">${scene.audioType}</span>
+          <span class="tag tagDURATION">${scene.duration}s</span>
+        </div>
+      </div>
+      <div class="scene-body">
+        <div class="field">
+          <div class="field-label">🎥 Camera Direction</div>
+          <div class="field-value">${scene.cameraDirection}</div>
+        </div>
+        <div class="field">
+          <div class="field-label">🔊 Audio</div>
+          <div class="field-value">${scene.audioType}</div>
+        </div>
+        <div class="field">
+          <div class="field-label">✂️ Transition to Next</div>
+          <div class="field-value">${scene.transition}</div>
+        </div>
+        <div class="field">
+          <div class="field-label">🚀 Veo 3.1 Prompt <button class="copy-btn" onclick="copyText(\`${scene.veoPrompt.replace(/`/g, '\\`')}\`, this)">Copy</button></div>
+          <div class="veo-prompt-box">${scene.veoPrompt}</div>
+        </div>
+      </div>
+    `;
+    container.appendChild(sceneEl);
+  });
+
+  document.getElementById('output').classList.add('show');
+}
+
+async function generateScript() {
+  const btn = document.getElementById('generateBtn');
+  const spinner = document.getElementById('spinner');
+  const btnText = document.getElementById('btnText');
+  const concept = document.getElementById('conceptInput').value.trim();
+
+  if (!concept) {
+    alert('Please describe your video concept first!');
+    return;
+  }
+
+  btn.disabled = true;
+  spinner.style.display = 'block';
+  btnText.textContent = 'Generating...';
+
+  await new Promise(r => setTimeout(r, 1200));
+
+  const data = buildScript(
+    concept,
+    parseInt(document.getElementById('durationSelect').value),
+    document.getElementById('styleSelect').value,
+    document.getElementById('aspectSelect').value
+  );
+
+  renderScriptOutput(data);
+
+  btn.disabled = false;
+  spinner.style.display = 'none';
+  btnText.textContent = '✨ Generate Script';
+}
+
+function copyText(text, btn) {
+  navigator.clipboard.writeText(text).then(() => {
+    btn.textContent = '✓ Copied';
+    btn.classList.add('copied');
+    setTimeout(() => { btn.textContent = 'Copy'; btn.classList.remove('copied'); }, 1500);
+  });
+}
+
+function copyAll() {
+  const dataEl = document.getElementById('scenesContainer');
+  const scenes = dataEl.querySelectorAll('.scene');
+  let text = `🎬 VIDEO SCRIPT\n${'='.repeat(40)}\n\n`;
+  scenes.forEach((scene, i) => {
+    const fields = scene.querySelectorAll('.field-value, .veo-prompt-box');
+    const tags = scene.querySelectorAll('.scene-num, .tag');
+    text += `SCENE ${i + 1}\n${'-'.repeat(20)}\n`;
+    text += `Shot: ${tags[1].textContent} | Camera: ${tags[2].textContent} | Audio: ${tags[3].textContent} | Duration: ${tags[4].textContent}\n\n`;
+    text += `📷 ${fields[0].textContent}\n`;
+    text += `🔊 ${fields[1].textContent}\n`;
+    text += `✂️ ${fields[2].textContent}\n`;
+    text += `🚀 Veo Prompt:\n${fields[3].textContent}\n\n`;
+  });
+  navigator.clipboard.writeText(text);
+}
+
+function exportMD() {
+  const title = document.getElementById('scriptTitle').textContent;
+  const meta = document.getElementById('scriptMeta').textContent;
+  const metaItems = document.querySelectorAll('.meta-item');
+  const scenes = document.querySelectorAll('.scene');
+
+  let md = `# 🎬 ${title.replace('🎬 ', '')}\n\n`;
+  md += `> ${meta}\n\n`;
+  md += `## 📋 Overview\n\n`;
+  metaItems.forEach(item => {
+    const label = item.querySelector('.meta-label').textContent;
+    const value = item.querySelector('.meta-value').textContent;
+    md += `- **${label}:** ${value}\n`;
+  });
+  md += `\n## 🎞️ Shot List\n\n`;
+
+  scenes.forEach((scene, i) => {
+    const fields = scene.querySelectorAll('.field-value, .veo-prompt-box');
+    const tags = scene.querySelectorAll('.tag');
+    md += `### Scene ${i + 1}\n\n`;
+    md += `| Property | Value |\n|---------|-------|\n`;
+    md += `| Shot Type | ${tags[0].textContent} |\n`;
+    md += `| Camera | ${tags[1].textContent} |\n`;
+    md += `| Audio | ${tags[2].textContent} |\n`;
+    md += `| Duration | ${tags[3].textContent} |\n\n`;
+    md += `**Camera Direction:** ${fields[0].textContent}\n\n`;
+    md += `**Audio:** ${fields[1].textContent}\n\n`;
+    md += `**Transition:** ${fields[2].textContent}\n\n`;
+    md += `**Veo 3.1 Prompt:**\n\`\`\`\n${fields[3].textContent}\n\`\`\`\n\n---\n\n`;
+  });
+
+  md += `\n*Generated by VeoScript — AI Video Script & Shot Planner*\n`;
+  md += `*Inspired by Google Veo 3.1 Lite (Product Hunt #1, April 2, 2026)*\n`;
+
+  const blob = new Blob([md], { type: 'text/markdown' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'veoscript-' + Date.now() + '.md';
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+// Init with a demo concept if empty
+window.addEventListener('DOMContentLoaded', () => {
+  if (!document.getElementById('conceptInput').value) {
+    document.getElementById('conceptInput').value = 'A chef making fresh pasta in a sunlit Italian kitchen, mixing flour and eggs by hand, then rolling out golden dough on a marble countertop';
+  }
+});
+</script>
+</body>
+</html>
